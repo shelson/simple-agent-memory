@@ -61,3 +61,48 @@ def write_memory(
 
     md_path.write_text(frontmatter.dumps(post))
     return {"path": str(md_path)}
+
+
+def search_memory(
+    workspace: str,
+    tags: list[str] | None = None,
+    keywords: list[str] | None = None,
+    limit: int = 10,
+) -> list[dict]:
+    if tags is None:
+        tags = []
+    if keywords is None:
+        keywords = []
+
+    ws_dir = get_store_path() / workspace
+    if not ws_dir.exists():
+        return []
+
+    results = []
+    for md_file in ws_dir.glob("*.md"):
+        post = frontmatter.load(str(md_file))
+        if post.metadata.get("status") == "archived":
+            continue
+
+        mem_tags = post.metadata.get("tags", [])
+        score = len(set(tags) & set(mem_tags))
+
+        text = (post.metadata.get("title", "") + " " + post.content).lower()
+        for kw in keywords:
+            if kw.lower() in text:
+                score += 1
+
+        if score == 0 and (tags or keywords):
+            continue
+
+        results.append({
+            "id": post.metadata.get("id"),
+            "title": post.metadata.get("title"),
+            "score": score,
+            "body_snippet": post.content[:200].strip(),
+            "tags": mem_tags,
+            "relates_to": post.metadata.get("relates_to", []),
+        })
+
+    results.sort(key=lambda x: x["score"], reverse=True)
+    return results[:limit]

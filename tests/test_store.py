@@ -83,3 +83,71 @@ def test_write_memory_creates_workspace_dir(memory_store):
         type="note", tags=[], body="content",
     )
     assert (memory_store / "new-workspace").is_dir()
+
+
+def test_search_memory_returns_matching_memories(memory_store):
+    store.write_memory("jwt-decision", "JWT auth", "homelab", "decision",
+                       ["auth", "jwt"], "JWT approach for auth.")
+    store.write_memory("db-choice", "Database choice", "homelab", "decision",
+                       ["database", "postgres"], "Chose postgres.")
+
+    results = store.search_memory("homelab", tags=["auth"])
+    assert len(results) == 1
+    assert results[0]["id"] == "jwt-decision"
+
+
+def test_search_memory_keyword_match(memory_store):
+    store.write_memory("jwt-decision", "JWT auth", "homelab", "decision",
+                       ["auth"], "JWT approach.")
+    store.write_memory("db-choice", "Database choice", "homelab", "decision",
+                       ["database"], "Chose postgres.")
+
+    results = store.search_memory("homelab", keywords=["postgres"])
+    assert results[0]["id"] == "db-choice"
+
+
+def test_search_memory_excludes_archived(memory_store):
+    store.write_memory("jwt-decision", "JWT", "homelab", "decision", ["auth"], "body")
+    # Manually archive by writing status=archived
+    md = memory_store / "homelab" / "jwt-decision.md"
+    post = frontmatter.load(str(md))
+    post.metadata["status"] = "archived"
+    md.write_text(frontmatter.dumps(post))
+
+    results = store.search_memory("homelab", tags=["auth"])
+    assert results == []
+
+
+def test_search_memory_no_cross_workspace(memory_store):
+    store.write_memory("jwt-decision", "JWT", "homelab", "decision", ["auth"], "body")
+    store.write_memory("note-1", "Note", "work", "note", ["auth"], "body")
+
+    results = store.search_memory("homelab", tags=["auth"])
+    ids = [r["id"] for r in results]
+    assert "jwt-decision" in ids
+    assert "note-1" not in ids
+
+
+def test_search_memory_result_fields(memory_store):
+    store.write_memory("jwt-decision", "JWT auth", "homelab", "decision",
+                       ["auth"], "JWT approach.", relates_to=["db-choice"])
+    results = store.search_memory("homelab", tags=["auth"])
+    r = results[0]
+    assert r["id"] == "jwt-decision"
+    assert r["title"] == "JWT auth"
+    assert isinstance(r["score"], int)
+    assert "body_snippet" in r
+    assert r["tags"] == ["auth"]
+    assert r["relates_to"] == ["db-choice"]
+
+
+def test_search_memory_empty_workspace_returns_empty(memory_store):
+    results = store.search_memory("nonexistent", tags=["auth"])
+    assert results == []
+
+
+def test_search_memory_no_criteria_returns_all_active(memory_store):
+    store.write_memory("a", "A", "homelab", "note", [], "body a")
+    store.write_memory("b", "B", "homelab", "note", [], "body b")
+    results = store.search_memory("homelab")
+    assert len(results) == 2
