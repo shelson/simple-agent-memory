@@ -1,7 +1,6 @@
 import os
 from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import frontmatter
 
@@ -12,6 +11,7 @@ def get_store_path() -> Path:
     env = os.environ.get("MEMORY_STORE_PATH")
     if env:
         return Path(env)
+    # Default: {project_root}/store/ when installed in dev mode
     return Path(__file__).parent.parent.parent / "store"
 
 
@@ -23,9 +23,9 @@ def write_memory(
     tags: list[str],
     body: str,
     relates_to: list[str] | None = None,
-    agent: Optional[str] = None,
+    agent: str | None = None,
     source: str = "conversation",
-) -> dict:
+) -> dict[str, str]:
     if type not in VALID_TYPES:
         raise ValueError(f"type must be one of {VALID_TYPES}, got {type!r}")
 
