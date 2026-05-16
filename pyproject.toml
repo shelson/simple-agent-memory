@@ -1,0 +1,22 @@
+[project]
+name = "agent-memory"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "fastmcp",
+    "python-frontmatter",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+agent-memory = "agent_memory.server:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_memory"]
