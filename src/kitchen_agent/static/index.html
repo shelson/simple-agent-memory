@@ -343,7 +343,8 @@
 out: ${h(event.output)}</div>
       `;
       container.appendChild(entry);
-      container.scrollTop = container.scrollHeight;
+      const panel = document.getElementById('debug-panel');
+      panel.scrollTop = panel.scrollHeight;
     }
 
     function renderTokenBar(event) {
@@ -352,6 +353,8 @@ out: ${h(event.output)}</div>
       el.className = 'token-bar';
       el.textContent = `Tokens  in: ${event.input.toLocaleString()}  out: ${event.output.toLocaleString()}  tools: ${event.tool_calls}`;
       container.appendChild(el);
+      const panel = document.getElementById('debug-panel');
+      panel.scrollTop = panel.scrollHeight;
     }
 
     function sendMessage(text) {
