@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Kitchen Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #1a1a2e;
+      color: #e0e0e0;
+    }
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    #agent-panel {
+      flex: 1;
+      padding: 1.25rem;
+      overflow-y: auto;
+      border-right: 1px solid #2a2a4a;
+    }
+    #agent-panel h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #666;
+      margin-bottom: 1rem;
+    }
+    #debug-panel {
+      width: 320px;
+      padding: 1rem;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.78rem;
+      border-right: 1px solid #2a2a4a;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    #debug-panel h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #666;
+    }
+    #chat-section {
+      height: 260px;
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid #2a2a4a;
+    }
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    #chat-input-row {
+      display: flex;
+      padding: 0.5rem;
+      gap: 0.5rem;
+      border-top: 1px solid #2a2a4a;
+    }
+    #chat-input {
+      flex: 1;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #3a3a5a;
+      background: #12122a;
+      color: #e0e0e0;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    #chat-input:focus { outline: none; border-color: #4a90d9; }
+    #send-btn {
+      padding: 0.5rem 1.25rem;
+      background: #4a90d9;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    #send-btn:hover { background: #3a80c9; }
+    #send-btn:disabled { background: #333; cursor: default; }
+
+    /* Suggestions */
+    .suggestion-item {
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.5rem;
+      background: #12122a;
+      border: 1px solid #2a2a4a;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .suggestion-item:hover { border-color: #4a90d9; }
+    .suggestion-title { font-weight: 600; }
+    .suggestion-desc { color: #888; font-size: 0.85rem; margin-top: 0.25rem; }
+
+    /* Recipe step view */
+    .recipe-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .recipe-meta { color: #888; font-size: 0.85rem; margin-bottom: 1rem; }
+    .step-box {
+      background: #12122a;
+      border: 1px solid #2a2a4a;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 1rem;
+      line-height: 1.6;
+      margin-bottom: 1rem;
+    }
+    .ingredients-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+    .ing-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+    .ing-item input[type=checkbox] { cursor: pointer; }
+    .ing-item.done label { text-decoration: line-through; color: #555; }
+    .nav-row { display: flex; gap: 0.75rem; }
+    .nav-btn {
+      padding: 0.4rem 1.25rem;
+      background: #1e1e3a;
+      border: 1px solid #3a3a5a;
+      border-radius: 6px;
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .nav-btn:hover:not(:disabled) { background: #2a2a4a; }
+    .nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+    /* Chat messages */
+    .msg {
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      max-width: 78%;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user { background: #1a4a7a; align-self: flex-end; }
+    .msg.assistant { background: #1e1e3a; align-self: flex-start; }
+    .msg.error { background: #5a1010; align-self: flex-start; }
+
+    /* Debug panel entries */
+    .debug-entry { border: 1px solid #2a2a4a; border-radius: 6px; overflow: hidden; }
+    .debug-header {
+      padding: 0.35rem 0.6rem;
+      background: #12122a;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    .debug-header:hover { background: #1a1a3a; }
+    .debug-tool-name { color: #4a90d9; font-weight: 600; }
+    .debug-latency { color: #666; }
+    .debug-body {
+      padding: 0.5rem 0.6rem;
+      display: none;
+      color: #aaa;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .debug-body.open { display: block; }
+    .token-bar {
+      padding: 0.4rem 0.6rem;
+      background: #12122a;
+      border: 1px solid #2a2a4a;
+      border-radius: 6px;
+      color: #888;
+      font-size: 0.75rem;
+    }
+    .empty-state { color: #555; font-style: italic; }
+  </style>
+</head>
+<body>
+  <div id="main">
+    <div id="agent-panel">
+      <h2>Chef</h2>
+      <div id="agent-content">
+        <p class="empty-state">Chef is ready. Ask what you'd like to cook!</p>
+      </div>
+    </div>
+    <div id="debug-panel">
+      <h2>Memory / Debug</h2>
+      <div id="debug-content"></div>
+    </div>
+  </div>
+  <div id="chat-section">
+    <div id="chat-messages"></div>
+    <div id="chat-input-row">
+      <input id="chat-input" type="text" placeholder="Ask Chef anything…" autocomplete="off" />
+      <button id="send-btn">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    let currentRecipe = null;
+    let currentStep = 0;
+    let pendingText = '';
+
+    ws.onopen = () => {
+      document.getElementById('send-btn').disabled = false;
+    };
+
+    ws.onclose = () => {
+      appendMsg('error', 'Connection closed. Reload to reconnect.');
+    };
+
+    ws.onerror = () => {
+      appendMsg('error', 'WebSocket error.');
+    };
+
+    ws.onmessage = (ev) => {
+      const event = JSON.parse(ev.data);
+      switch (event.type) {
+        case 'text':
+          pendingText += event.content;
+          break;
+        case 'show_suggestions':
+          flushText();
+          renderSuggestions(event.recipes);
+          break;
+        case 'show_recipe':
+          flushText();
+          renderRecipe(event);
+          break;
+        case 'debug':
+          renderDebugEntry(event);
+          break;
+        case 'tokens':
+          flushText();
+          renderTokenBar(event);
+          break;
+        case 'error':
+          flushText();
+          appendMsg('error', `Error: ${event.message}`);
+          break;
+      }
+    };
+
+    function flushText() {
+      if (pendingText.trim()) {
+        appendMsg('assistant', pendingText.trim());
+      }
+      pendingText = '';
+    }
+
+    function appendMsg(role, text) {
+      const el = document.createElement('div');
+      el.className = `msg ${role}`;
+      el.textContent = text;
+      const box = document.getElementById('chat-messages');
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderSuggestions(recipes) {
+      const panel = document.getElementById('agent-content');
+      if (!recipes.length) {
+        panel.innerHTML = '<p class="empty-state">No recipes found. Try a different search.</p>';
+        return;
+      }
+      panel.innerHTML = recipes.map(r => `
+        <div class="suggestion-item" onclick="pickRecipe(${esc(r.id)}, ${esc(r.title)})">
+          <div class="suggestion-title">${h(r.title)}</div>
+          <div class="suggestion-desc">${h(r.description)}</div>
+        </div>
+      `).join('');
+    }
+
+    function pickRecipe(id, title) {
+      sendMessage(`I'd like to make ${title}`);
+    }
+
+    function renderRecipe(data) {
+      currentRecipe = data;
+      currentStep = 0;
+      drawStep();
+    }
+
+    function drawStep() {
+      if (!currentRecipe) return;
+      const r = currentRecipe;
+      const panel = document.getElementById('agent-content');
+      panel.innerHTML = `
+        <div class="recipe-title">${h(r.title)}</div>
+        <div class="recipe-meta">Step ${currentStep + 1} of ${r.steps.length}</div>
+        <div class="step-box">${h(r.steps[currentStep] || '')}</div>
+        <div class="ingredients-grid" id="ing-grid">
+          ${r.ingredients.map((ing, i) => `
+            <div class="ing-item" id="ing-${i}">
+              <input type="checkbox" id="cb-${i}" onchange="toggleIng(${i})">
+              <label for="cb-${i}">${h(ing.measure ? ing.measure + ' ' + ing.name : ing.name)}</label>
+            </div>
+          `).join('')}
+        </div>
+        <div class="nav-row">
+          <button class="nav-btn" onclick="goStep(-1)" ${currentStep === 0 ? 'disabled' : ''}>◀ Prev</button>
+          <button class="nav-btn" onclick="goStep(1)" ${currentStep >= r.steps.length - 1 ? 'disabled' : ''}>Next ▶</button>
+        </div>
+      `;
+    }
+
+    function goStep(delta) {
+      if (!currentRecipe) return;
+      const next = currentStep + delta;
+      if (next < 0 || next >= currentRecipe.steps.length) return;
+      currentStep = next;
+      drawStep();
+    }
+
+    function toggleIng(i) {
+      const item = document.getElementById(`ing-${i}`);
+      const cb = document.getElementById(`cb-${i}`);
+      item.classList.toggle('done', cb.checked);
+    }
+
+    function renderDebugEntry(event) {
+      const container = document.getElementById('debug-content');
+      const entry = document.createElement('div');
+      entry.className = 'debug-entry';
+      entry.innerHTML = `
+        <div class="debug-header" onclick="this.nextElementSibling.classList.toggle('open')">
+          <span class="debug-tool-name">▶ ${h(event.tool)}</span>
+          <span class="debug-latency">${event.latency_ms}ms</span>
+        </div>
+        <div class="debug-body">in: ${h(JSON.stringify(event.input, null, 2))}
+out: ${h(event.output)}</div>
+      `;
+      container.appendChild(entry);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderTokenBar(event) {
+      const container = document.getElementById('debug-content');
+      const el = document.createElement('div');
+      el.className = 'token-bar';
+      el.textContent = `Tokens  in: ${event.input.toLocaleString()}  out: ${event.output.toLocaleString()}  tools: ${event.tool_calls}`;
+      container.appendChild(el);
+    }
+
+    function sendMessage(text) {
+      appendMsg('user', text);
+      ws.send(JSON.stringify({ message: text }));
+    }
+
+    function h(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function esc(val) {
+      return JSON.stringify(String(val ?? ''));
+    }
+
+    const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    sendBtn.disabled = true;
+
+    sendBtn.addEventListener('click', () => {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      sendMessage(text);
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
