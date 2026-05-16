@@ -1,0 +1,63 @@
+import os
+from datetime import date
+from pathlib import Path
+from typing import Optional
+
+import frontmatter
+
+VALID_TYPES = {"decision", "fact", "preference", "project", "note"}
+
+
+def get_store_path() -> Path:
+    env = os.environ.get("MEMORY_STORE_PATH")
+    if env:
+        return Path(env)
+    return Path(__file__).parent.parent.parent / "store"
+
+
+def write_memory(
+    id: str,
+    title: str,
+    workspace: str,
+    type: str,
+    tags: list[str],
+    body: str,
+    relates_to: list[str] | None = None,
+    agent: Optional[str] = None,
+    source: str = "conversation",
+) -> dict:
+    if type not in VALID_TYPES:
+        raise ValueError(f"type must be one of {VALID_TYPES}, got {type!r}")
+
+    if relates_to is None:
+        relates_to = []
+
+    store = get_store_path()
+    ws_dir = store / workspace
+    ws_dir.mkdir(parents=True, exist_ok=True)
+
+    md_path = ws_dir / f"{id}.md"
+    today = date.today().isoformat()
+
+    created = today
+    if md_path.exists():
+        existing = frontmatter.load(str(md_path))
+        created = existing.metadata.get("date", today)
+
+    post = frontmatter.Post(
+        body,
+        id=id,
+        title=title,
+        date=created,
+        updated=today,
+        workspace=workspace,
+        type=type,
+        tags=tags,
+        status="active",
+        relates_to=relates_to,
+        agent=agent,
+        source=source,
+    )
+
+    md_path.write_text(frontmatter.dumps(post))
+    return {"path": str(md_path)}
