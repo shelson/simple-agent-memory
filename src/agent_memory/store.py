@@ -106,3 +106,43 @@ def search_memory(
 
     results.sort(key=lambda x: x["score"], reverse=True)
     return results[:limit]
+
+
+def list_memories(
+    workspace: str,
+    type: str | None = None,
+    status: str = "active",
+) -> list[dict]:
+    ws_dir = get_store_path() / workspace
+    if not ws_dir.exists():
+        return []
+
+    results = []
+    for md_file in ws_dir.glob("*.md"):
+        post = frontmatter.load(str(md_file))
+        if post.metadata.get("status") != status:
+            continue
+        if type and post.metadata.get("type") != type:
+            continue
+        results.append({
+            "id": post.metadata.get("id"),
+            "title": post.metadata.get("title"),
+            "type": post.metadata.get("type"),
+            "tags": post.metadata.get("tags", []),
+            "updated": post.metadata.get("updated"),
+        })
+
+    return sorted(results, key=lambda x: x.get("updated") or "", reverse=True)
+
+
+def archive_memory(id: str, workspace: str) -> dict[str, str]:
+    md_path = get_store_path() / workspace / f"{id}.md"
+    if not md_path.exists():
+        raise ValueError(f"Memory {id!r} not found in workspace {workspace!r}")
+
+    post = frontmatter.load(str(md_path))
+    post.metadata["status"] = "archived"
+    post.metadata["updated"] = date.today().isoformat()
+    md_path.write_text(frontmatter.dumps(post))
+
+    return {"id": id, "workspace": workspace, "status": "archived"}

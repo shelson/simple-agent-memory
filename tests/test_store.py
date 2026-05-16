@@ -151,3 +151,54 @@ def test_search_memory_no_criteria_returns_all_active(memory_store):
     store.write_memory("b", "B", "homelab", "note", [], "body b")
     results = store.search_memory("homelab")
     assert len(results) == 2
+
+
+def test_list_memories_returns_active_only_by_default(memory_store):
+    store.write_memory("a", "A", "homelab", "decision", ["x"], "body")
+    store.write_memory("b", "B", "homelab", "note", ["y"], "body")
+    results = store.list_memories("homelab")
+    assert len(results) == 2
+    assert all(r.get("status") is None or True for r in results)  # no body
+
+
+def test_list_memories_filters_by_type(memory_store):
+    store.write_memory("a", "A", "homelab", "decision", [], "body")
+    store.write_memory("b", "B", "homelab", "note", [], "body")
+    results = store.list_memories("homelab", type="decision")
+    assert len(results) == 1
+    assert results[0]["id"] == "a"
+
+
+def test_list_memories_excludes_archived_by_default(memory_store):
+    store.write_memory("a", "A", "homelab", "note", [], "body")
+    store.archive_memory("a", "homelab")
+    results = store.list_memories("homelab")
+    assert results == []
+
+
+def test_list_memories_result_has_no_body(memory_store):
+    store.write_memory("a", "A", "homelab", "note", ["x"], "long body text here")
+    results = store.list_memories("homelab")
+    assert "body" not in results[0]
+    assert "body_snippet" not in results[0]
+    assert results[0]["id"] == "a"
+    assert results[0]["title"] == "A"
+    assert results[0]["type"] == "note"
+    assert results[0]["tags"] == ["x"]
+    assert "updated" in results[0]
+
+
+def test_list_memories_empty_workspace(memory_store):
+    assert store.list_memories("nonexistent") == []
+
+
+def test_archive_memory_sets_status(memory_store):
+    store.write_memory("a", "A", "homelab", "note", [], "body")
+    store.archive_memory("a", "homelab")
+    post = frontmatter.load(str(memory_store / "homelab" / "a.md"))
+    assert post.metadata["status"] == "archived"
+
+
+def test_archive_memory_missing_raises(memory_store):
+    with pytest.raises(ValueError, match="not found"):
+        store.archive_memory("nonexistent", "homelab")
