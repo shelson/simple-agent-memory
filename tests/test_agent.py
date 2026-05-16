@@ -94,7 +94,10 @@ async def test_mcp_tool_routed_to_mcp_client():
 async def test_mealdb_tool_routed_to_mealdb(monkeypatch):
     search_result = [{"id": "52772", "title": "Spaghetti Carbonara", "description": "Pasta"}]
 
+    call_log = []
+
     async def mock_search_meals(name):
+        call_log.append(name)
         return search_result
 
     import kitchen_agent.agent as agent_module
@@ -119,6 +122,7 @@ async def test_mealdb_tool_routed_to_mealdb(monkeypatch):
         events.append(event)
 
     mock_mcp.call_tool.assert_not_called()
+    assert call_log == ["pasta"]
     text_events = [e for e in events if e["type"] == "text"]
     assert any("Found some!" in e["content"] for e in text_events)
 
