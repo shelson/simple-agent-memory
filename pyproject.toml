@@ -5,6 +5,11 @@ requires-python = ">=3.13"
 dependencies = [
     "fastmcp",
     "python-frontmatter",
+    "fastapi",
+    "uvicorn",
+    "anthropic",
+    "httpx",
+    "mcp",
 ]
 
 [build-system]
@@ -13,10 +18,12 @@ build-backend = "hatchling.build"
 
 [project.scripts]
 agent-memory = "agent_memory.server:main"
+kitchen-agent = "kitchen_agent.main:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["integration: marks tests that require external processes (deselect with -m 'not integration')"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/agent_memory"]
+packages = ["src/agent_memory", "src/kitchen_agent"]
